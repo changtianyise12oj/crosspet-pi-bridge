@@ -27,10 +27,10 @@ function getStateDir(dataDir: string): string {
 	return process.platform === "win32" ? path.join(dataDir, "state") : "/tmp/crosspet";
 }
 
-function resolveOptionalRelayDaemon(dataDir: string): string | null {
+function resolveOptionalQuotaDaemon(dataDir: string): string | null {
 	const candidates = [
-		process.env.CROSSPET_RELAY_DAEMON || "",
-		path.join(dataDir, "relay-quota", "daemon", "relay-quota-daemon.mjs"),
+		process.env.CROSSPET_CUSTOM_QUOTA_DAEMON || "",
+		path.join(dataDir, "custom-quota", "daemon", "custom-quota-daemon.mjs"),
 	].filter(Boolean);
 	for (const p of candidates) {
 		if (fs.existsSync(p)) return p;
@@ -253,23 +253,23 @@ export default function (pi: ExtensionAPI) {
 		}
 	}
 
-	// Optional companion hook: if crosspet-relay-quota is also installed, refresh balance after turns
-	let lastRelayPoll = 0;
-	let relayPolling = false;
-	function triggerOptionalRelayPoll(force = false) {
+	// Optional companion hook: if crosspet-custom-quota is also installed, refresh balance after turns
+	let lastQuotaPoll = 0;
+	let quotaPolling = false;
+	function triggerOptionalQuotaPoll(force = false) {
 		if (process.env.PI_OFFLINE === "1" || process.env.PI_OFFLINE === "true") return;
 		const now = Date.now();
-		if (relayPolling || (!force && now - lastRelayPoll < RELAY_POLL_GAP_MS)) return;
-		const daemonScript = resolveOptionalRelayDaemon(dataDir);
+		if (quotaPolling || (!force && now - lastQuotaPoll < RELAY_POLL_GAP_MS)) return;
+		const daemonScript = resolveOptionalQuotaDaemon(dataDir);
 		if (!daemonScript) return;
-		relayPolling = true;
-		lastRelayPoll = now;
+		quotaPolling = true;
+		lastQuotaPoll = now;
 		execFile(
 			process.execPath,
 			[daemonScript, "--once"],
 			{ windowsHide: true, timeout: 20000 },
 			() => {
-				relayPolling = false;
+				quotaPolling = false;
 			},
 		);
 	}
@@ -277,7 +277,7 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_start", (_event, ctx) => {
 		syncRoute(ctx);
 		emitState("idle", "SessionStart", "", currentChar, getSessionId(ctx));
-		triggerOptionalRelayPoll(true);
+		triggerOptionalQuotaPoll(true);
 	});
 
 	pi.on("model_select", (event: any, ctx) => {
@@ -290,7 +290,7 @@ export default function (pi: ExtensionAPI) {
 		turnTools = 0;
 		lastAssistantError = false;
 		emitState("listening", "UserPromptSubmit", "", currentChar, getSessionId(ctx));
-		triggerOptionalRelayPoll(false);
+		triggerOptionalQuotaPoll(false);
 	});
 
 	pi.on("turn_start", (_event, ctx) => {
@@ -346,7 +346,7 @@ export default function (pi: ExtensionAPI) {
 		emitState(pose, "Stop", "", currentChar, getSessionId(ctx));
 		turnTools = 0;
 		lastAssistantError = false;
-		triggerOptionalRelayPoll(true);
+		triggerOptionalQuotaPoll(true);
 	});
 
 	pi.on("session_shutdown", (event: any, ctx) => {

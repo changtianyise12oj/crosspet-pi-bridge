@@ -78,14 +78,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
 | --- | --- |
 | `CROSSPET_DATA_DIR` | 覆盖 CrossPet 数据目录 |
 | `CROSSPET_STATE_DIR` | 覆盖 CrossPet 状态目录 |
-| `CROSSPET_RELAY_DAEMON` | 可选：指定 `crosspet-relay-quota` 的 `relay-quota-daemon.mjs` 路径，在对话结束后自动触发一次余额刷新 |
+| `CROSSPET_CUSTOM_QUOTA_DAEMON` | 可选：指定 `crosspet-custom-quota` 的 `custom-quota-daemon.mjs` 路径，在对话结束后自动触发一次额度刷新 |
 | `PI_OFFLINE` | 设为 `1` 或 `true` 时跳过可选余额刷新触发 |
 
 ---
 
 ## 相关项目
 
-- [crosspet-relay-quota](https://github.com/changtianyise12oj/crosspet-relay-quota)：CrossPet 通用自定义中转站余额查询插件（支持任意自定义 Base URL，可与本项目独立安装或无缝共存；同时安装时本项目会在 Pi 每轮结束后自动触发一次余额刷新）。
+- [crosspet-custom-quota](https://github.com/changtianyise12oj/crosspet-custom-quota)：CrossPet 通用自定义 API 额度查询插件（适用于各类小厂直连、聚合平台、自建网关或兼容接口，可与本项目独立安装或无缝共存；同时安装时本项目会在 Pi 每轮结束后自动触发一次额度刷新）。
 
 ---
 
