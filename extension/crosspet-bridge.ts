@@ -182,6 +182,7 @@ export default function (pi: ExtensionAPI) {
 	let turnTools = 0;
 	let lastAssistantError = false;
 	let seenAt = 0;
+	let hostTs = 0;
 	let sessionId = `pi-${process.pid}`;
 	let clientChain = Promise.resolve();
 	let sessionChain = Promise.resolve();
@@ -190,6 +191,7 @@ export default function (pi: ExtensionAPI) {
 		if (!webStateDir) return;
 		enqueueJsonIn(webStateDir, "state.json", {
 			seenAt: seenSec,
+			hostTs: hostTs || seenSec,
 			character: currentChar === "current" ? null : currentChar,
 			provider: currentProvider,
 			model: currentModel,
@@ -278,13 +280,15 @@ export default function (pi: ExtensionAPI) {
 		currentModel = mod;
 
 		if (changed) {
+			const nowSec = Math.floor(Date.now() / 1000);
+			hostTs = nowSec;
 			enqueueJson(`${CLIENT}-host.json`, {
 				character: nextChar === "current" ? null : nextChar,
 				provider: prov,
 				model: mod,
 				ts: Date.now() / 1000,
 			});
-			mirrorWebState(seenAt ? Math.floor(seenAt / 1000) : Math.floor(Date.now() / 1000));
+			mirrorWebState(seenAt ? Math.floor(seenAt / 1000) : nowSec);
 			if (prevChar !== "current" && prevChar !== nextChar) {
 				updateCharacterSession(prevChar, sid, null);
 				emitState("idle", "Stop", "", prevChar, sid);
