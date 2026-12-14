@@ -39,20 +39,22 @@ if ([string]::IsNullOrWhiteSpace($CrossPetInstallDir)) {
   }
 }
 
-$settingsHtml = Join-Path $CrossPetInstallDir "web\settings.html"
+$webDir = Join-Path $CrossPetInstallDir "web"
+$settingsHtml = Join-Path $webDir "settings.html"
 if (Test-Path -LiteralPath $settingsHtml) {
   $html = [System.IO.File]::ReadAllText($settingsHtml, $utf8NoBom)
-  $cleaned = [regex]::Replace($html, '(?m)^\s*<script\s+src="https://crosspet\.data/pi-bridge/pi-settings\.js"></script>\r?\n?', '')
+  $cleaned = [regex]::Replace($html, '(?m)^\s*<script\s+src="(https://crosspet\.data/)?pi-bridge/pi-settings\.js"></script>\r?\n?', '')
   if ($cleaned -ne $html) {
     [System.IO.File]::WriteAllText($settingsHtml, $cleaned, $utf8NoBom)
     Write-Output "UNPATCHED=$settingsHtml"
   }
 }
 
-$pluginDir = Join-Path $CrossPetDataDir "pi-bridge"
-if (Test-Path -LiteralPath $pluginDir) {
-  Remove-Item -LiteralPath $pluginDir -Recurse -Force
-  Write-Output "REMOVED_PLUGIN_DIR=$pluginDir"
+foreach ($dir in @((Join-Path $webDir "pi-bridge"), (Join-Path $CrossPetDataDir "pi-bridge"))) {
+  if (Test-Path -LiteralPath $dir) {
+    Remove-Item -LiteralPath $dir -Recurse -Force
+    Write-Output "REMOVED_DIR=$dir"
+  }
 }
 
 if (-not $SkipRestart) {

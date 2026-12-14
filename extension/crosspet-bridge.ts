@@ -8,7 +8,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 const CLIENT = "pi";
 const BIG_JOB_TOOLS = 8;
 const SESSION_KEEP_SEC = 10 * 60;
-const RELAY_POLL_GAP_MS = 30 * 1000;
+const QUOTA_POLL_GAP_MS = 30 * 1000;
 
 function getCrossPetDataDir(): string {
 	if (process.env.CROSSPET_DATA_DIR) return process.env.CROSSPET_DATA_DIR;
@@ -25,6 +25,25 @@ function getCrossPetDataDir(): string {
 function getStateDir(dataDir: string): string {
 	if (process.env.CROSSPET_STATE_DIR) return process.env.CROSSPET_STATE_DIR;
 	return process.platform === "win32" ? path.join(dataDir, "state") : "/tmp/crosspet";
+}
+
+function getCrossPetWebDir(dataDir: string): string {
+	if (process.env.CROSSPET_WEB_DIR) return process.env.CROSSPET_WEB_DIR;
+	if (process.platform !== "win32") return "";
+	try {
+		const hintFile = path.join(dataDir, "windows-install-path.txt");
+		if (fs.existsSync(hintFile)) {
+			const exePath = fs.readFileSync(hintFile, "utf8").trim();
+			if (exePath) {
+				const candidate = path.join(path.dirname(exePath), "web");
+				if (fs.existsSync(candidate)) return candidate;
+			}
+		}
+	} catch {
+		// fall through
+	}
+	const fallback = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "Programs", "CrossPet", "web");
+	return fs.existsSync(fallback) ? fallback : "";
 }
 
 function resolveOptionalQuotaDaemon(dataDir: string): string | null {
@@ -105,21 +124,27 @@ async function writeAtomicJson(dir: string, filename: string, payload: unknown, 
 export default function (pi: ExtensionAPI) {
 	const dataDir = getCrossPetDataDir();
 	const stateDir = getStateDir(dataDir);
+	const webDir = getCrossPetWebDir(dataDir);
+	const webStateDir = webDir ? path.join(webDir, "pi-bridge") : "";
 	const eventsDir = path.join(dataDir, "events");
 
 	let writeSeq = 0;
 	const fileQueues = new Map<string, Promise<void>>();
-	function enqueueJson(filename: string, payload: unknown): Promise<void> {
+	function enqueueJsonIn(dir: string, filename: string, payload: unknown): Promise<void> {
 		const seq = ++writeSeq;
-		const next = (fileQueues.get(filename) ?? Promise.resolve())
+		const key = `${dir}|${filename}`;
+		const next = (fileQueues.get(key) ?? Promise.resolve())
 			.catch(() => {})
-			.then(() => writeAtomicJson(stateDir, filename, payload, seq))
+			.then(() => writeAtomicJson(dir, filename, payload, seq))
 			.catch(() => {});
-		fileQueues.set(filename, next);
+		fileQueues.set(key, next);
 		next.finally(() => {
-			if (fileQueues.get(filename) === next) fileQueues.delete(filename);
+			if (fileQueues.get(key) === next) fileQueues.delete(key);
 		}).catch(() => {});
 		return next;
+	}
+	function enqueueJson(filename: string, payload: unknown): Promise<void> {
+		return enqueueJsonIn(stateDir, filename, payload);
 	}
 
 	let ledgerChain = Promise.resolve();
@@ -160,6 +185,17 @@ export default function (pi: ExtensionAPI) {
 	let sessionId = `pi-${process.pid}`;
 	let clientChain = Promise.resolve();
 	let sessionChain = Promise.resolve();
+
+	function mirrorWebState(seenSec: number) {
+		if (!webStateDir) return;
+		enqueueJsonIn(webStateDir, "state.json", {
+			seenAt: seenSec,
+			character: currentChar === "current" ? null : currentChar,
+			provider: currentProvider,
+			model: currentModel,
+			ts: Math.floor(Date.now() / 1000),
+		});
+	}
 
 	function getSessionId(ctx?: ExtensionContext): string {
 		try {
@@ -204,9 +240,11 @@ export default function (pi: ExtensionAPI) {
 		const now = Date.now();
 		if (now - seenAt > 10000) {
 			seenAt = now;
+			const seenSec = Math.floor(now / 1000);
 			fsp.mkdir(stateDir, { recursive: true })
-				.then(() => fsp.writeFile(path.join(stateDir, `seen-${CLIENT}`), String(Math.floor(now / 1000)), "utf8"))
+				.then(() => fsp.writeFile(path.join(stateDir, `seen-${CLIENT}`), String(seenSec), "utf8"))
 				.catch(() => {});
+			mirrorWebState(seenSec);
 		}
 		writeLedger(eventName, tool, "shown", `${who} ${pose}`);
 		const ts = now / 1000;
@@ -246,6 +284,7 @@ export default function (pi: ExtensionAPI) {
 				model: mod,
 				ts: Date.now() / 1000,
 			});
+			mirrorWebState(seenAt ? Math.floor(seenAt / 1000) : Math.floor(Date.now() / 1000));
 			if (prevChar !== "current" && prevChar !== nextChar) {
 				updateCharacterSession(prevChar, sid, null);
 				emitState("idle", "Stop", "", prevChar, sid);
@@ -259,7 +298,7 @@ export default function (pi: ExtensionAPI) {
 	function triggerOptionalQuotaPoll(force = false) {
 		if (process.env.PI_OFFLINE === "1" || process.env.PI_OFFLINE === "true") return;
 		const now = Date.now();
-		if (quotaPolling || (!force && now - lastQuotaPoll < RELAY_POLL_GAP_MS)) return;
+		if (quotaPolling || (!force && now - lastQuotaPoll < QUOTA_POLL_GAP_MS)) return;
 		const daemonScript = resolveOptionalQuotaDaemon(dataDir);
 		if (!daemonScript) return;
 		quotaPolling = true;

@@ -16,7 +16,7 @@ crosspet-pi-bridge/
 ├── extension/
 │   └── crosspet-bridge.ts    # Pi Coding Agent 扩展（支持 Windows / macOS / Linux）
 ├── crosspet-web/
-│   └── pi-settings.js        # CrossPet「设置 → 接入 AI」Pi 状态外挂
+│   └── pi-settings.js        # CrossPet「设置 → 接入 AI」Pi 状态外挂（安装到 Programs\CrossPet\web\pi-bridge\）
 └── scripts/
     ├── install.ps1           # Windows 一键安装 / CrossPet 升级恢复（PowerShell 5.1 兼容）
     └── uninstall.ps1         # Windows 一键卸载
@@ -78,6 +78,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
 | --- | --- |
 | `CROSSPET_DATA_DIR` | 覆盖 CrossPet 数据目录 |
 | `CROSSPET_STATE_DIR` | 覆盖 CrossPet 状态目录 |
+| `CROSSPET_WEB_DIR` | 覆盖 CrossPet `web\` 目录（Windows 下用于同步写入设置页同源读取的 `pi-bridge/state.json`） |
 | `CROSSPET_CUSTOM_QUOTA_DAEMON` | 可选：指定 `crosspet-custom-quota` 的 `custom-quota-daemon.mjs` 路径，在对话结束后自动触发一次额度刷新 |
 | `PI_OFFLINE` | 设为 `1` 或 `true` 时跳过可选余额刷新触发 |
 
